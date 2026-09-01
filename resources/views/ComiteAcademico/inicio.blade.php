@@ -31,6 +31,36 @@
             <div class="input-group input-group-sm w-auto">
                 <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
                 <input type="text" id="buscadorAprendiz" class="form-control border-start-0 ps-0 shadow-none" placeholder="Buscar aprendiz o ficha...">
+            <button class="navbar-tog
+            gler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            
+            <div class="collapse navbar-collapse" id="navbarSupportedContent">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 fw-semibold">
+                    <li class="nav-item">
+                        <a class="nav-link active d-flex align-items-center gap-1" href="{{ route('login') }}">
+                            <i class="bi bi-house-door-fill"></i> Inicio
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link d-flex align-items-center gap-1" href="#">
+                            <i class="bi bi-bell-fill"></i> Notificaciones
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link disabled d-flex align-items-center gap-1" aria-disabled="true">
+                            <i class="bi bi-calendar-event"></i> Calendario
+                        </a>
+                    </li>
+                </ul>
+                
+                <form class="d-flex" role="search" action="#" method="GET">
+                    <div class="input-group">
+                        <span class="input-group-text bg-white border-0 text-muted"><i class="bi bi-search"></i></span>
+                        <input class="form-control border-0 shadow-none ps-0" type="search" placeholder="Buscar aprendiz..." style="width: 170px;">
+                    </div>
+                </form>
             </div>
         </div>
     </nav>
