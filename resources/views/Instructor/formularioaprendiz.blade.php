@@ -55,6 +55,10 @@
                     </div>
 
                     <div class="card-body p-4 p-md-5">
+                        @php
+                            $instructorActual = $instructores->firstWhere('documento', Auth::user()->documento);
+                        @endphp
+
                         <!-- Se añade enctype="multipart/form-data" para permitir subida de archivos -->
                         <form action="{{ route('aprendices.store') }}" method="POST" enctype="multipart/form-data">
                             @csrf
@@ -76,18 +80,16 @@
                                 </div>
 
                                 <div class="col-md-6">
-                                    <label for="id_instructor" class="form-label fw-semibold text-dark small">Instructor Responsable</label>
+                                    <label for="instructor_nombre" class="form-label fw-semibold text-dark small">Instructor Responsable</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-person-badge"></i></span>
-                                        <select name="id_instructor" id="id_instructor" class="form-select border-start-0 ps-0 shadow-none" required>
-                                            <option value="">-- Seleccione el Instructor --</option>
-                                            @foreach($instructores as $instructor)
-                                                <option value="{{ $instructor->idInstructor }}" {{ old('id_instructor') == $instructor->idInstructor ? 'selected' : '' }}>
-                                                    {{ $instructor->nombre }} {{ $instructor->apellido }} (Doc: {{ $instructor->documento }})
-                                                </option>
-                                            @endforeach
-                                        </select>
+                                        <input type="text"
+                                               class="form-control border-start-0 ps-0 shadow-none bg-light"
+                                               id="instructor_nombre"
+                                               value="{{ $instructorActual ? $instructorActual->nombre . ' ' . $instructorActual->apellido : 'Instructor no encontrado' }}"
+                                               readonly>
                                     </div>
+                                    <input type="hidden" name="id_instructor" value="{{ $instructorActual->idInstructor ?? '' }}">
                                 </div>
 
                                 <div class="col-md-6">
@@ -114,13 +116,25 @@
                                     </div>
                                 </div>
 
-                                <!-- Campo nuevo para cargar el archivo adjunto -->
+                                <!-- Campo para descargar la plantilla y subir el archivo adjunto -->
                                 <div class="col-md-6">
-                                    <label for="archivo" class="form-label fw-semibold text-dark small">Archivo / Documento Adjunto</label>
+                                    <div class="d-flex justify-content-between align-items-center mb-1">
+                                        <label for="archivo" class="form-label fw-semibold text-dark small mb-0">Archivo / Documento Adjunto</label>
+                                        <a href="{{ asset('plantillas/plantilla_formulario.docx') }}"
+                                           download
+                                           class="text-primary fw-semibold text-decoration-none small">
+                                            <i class="bi bi-download me-1"></i>Descargar plantilla
+                                        </a>
+                                    </div>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light border-end-0 text-muted"><i class="bi bi-file-earmark-arrow-up"></i></span>
-                                        <input type="file" class="form-control border-start-0 ps-0 shadow-none" id="archivo" name="archivo">
+                                        <input type="file"
+                                            class="form-control border-start-0 ps-0 shadow-none"
+                                            id="archivo"
+                                            name="archivo"
+                                            accept=".pdf,.doc,.docx">
                                     </div>
+                                    <div class="form-text">Diligencia la plantilla y súbela en PDF o Word (.docx).</div>
                                 </div>
 
                             </div>

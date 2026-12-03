@@ -28,7 +28,7 @@
 
                             <div class="my-4 text-center d-flex justify-content-center">
                                 <div class="bg-white p-3 rounded-4 shadow-sm d-inline-flex align-items-center justify-content-center" style="width: 110px; height: 110px;">
-                                <img src="{{ asset('Logosena.jpg') }}" alt="Logo SENA" class="img-fluid object-fit-contain" style="max-height: 80px;">
+                                    <img src="{{ asset('Logosena.jpg') }}" alt="Logo SENA" class="img-fluid object-fit-contain" style="max-height: 80px;">
                                 </div>
                             </div>
 
@@ -53,6 +53,23 @@
                                 <p class="text-muted small">Ingrese sus credenciales para acceder a la plataforma.</p>
                             </div>
 
+                            <!-- Mensajes de Error -->
+                            @if ($errors->any())
+                                <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+                                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                    {{ $errors->first() }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                                </div>
+                            @endif
+
+                            @if (session('error'))
+                                <div class="alert alert-danger alert-dismissible fade show small" role="alert">
+                                    <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                                    {{ session('error') }}
+                                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
+                                </div>
+                            @endif
+
                             <!-- Formulario Principal -->
                             <form action="{{ route('login.post') }}" method="POST">
                                 @csrf
@@ -62,11 +79,11 @@
                                     <label for="rol" class="form-label fw-semibold text-secondary small">TIPO DE USUARIO (ROL)</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-secondary border-success-subtle"><i class="bi bi-person-badge"></i></span>
-                                        <select name="rol" id="rol" class="form-select border-success-subtle" required>
-                                            <option value="" disabled selected>Seleccione su rol institucional...</option>
-                                            <option value="instructor">Instructor</option>
-                                            <option value="profesional">Área de apoyo</option>
-                                            <option value="academico">Comité académico</option>
+                                        <select name="rol" id="rol" class="form-select border-success-subtle @error('rol') is-invalid @enderror" required>
+                                            <option value="" disabled {{ old('rol') ? '' : 'selected' }}>Seleccione su rol institucional...</option>
+                                            <option value="instructor" {{ old('rol') == 'instructor' ? 'selected' : '' }}>Instructor</option>
+                                            <option value="profesional" {{ old('rol') == 'profesional' ? 'selected' : '' }}>Área de apoyo</option>
+                                            <option value="comite" {{ old('rol') == 'comite' ? 'selected' : '' }}>Comité académico</option>
                                         </select>
                                     </div>
                                 </div>
@@ -76,7 +93,7 @@
                                     <label for="documento" class="form-label fw-semibold text-secondary small">DOCUMENTO DE IDENTIDAD</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-secondary border-success-subtle"><i class="bi bi-card-heading"></i></span>
-                                        <input type="text" class="form-control border-success-subtle" id="documento" name="documento" required placeholder="Número de documento">
+                                        <input type="text" class="form-control border-success-subtle @error('documento') is-invalid @enderror" id="documento" name="documento" value="{{ old('documento') }}" required placeholder="Número de documento">
                                     </div>
                                 </div>
                                 
@@ -85,7 +102,7 @@
                                     <label for="contrasena" class="form-label fw-semibold text-secondary small">CONTRASEÑA</label>
                                     <div class="input-group">
                                         <span class="input-group-text bg-light text-secondary border-success-subtle"><i class="bi bi-lock"></i></span>
-                                        <input type="password" class="form-control border-success-subtle" id="contrasena" name="contrasena" required placeholder="••••••••">
+                                        <input type="password" class="form-control border-success-subtle @error('contrasena') is-invalid @enderror" id="contrasena" name="contrasena" required placeholder="••••••••">
                                     </div>
                                 </div>
                                 

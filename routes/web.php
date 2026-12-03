@@ -76,6 +76,7 @@ Route::middleware(['auth'])->group(function () {
     Route::middleware('rol:comite')->group(function () {
         Route::get('/comite-academico/seguimiento', [ComiteAcademicoController::class, 'index'])->name('comite.inicio');
     });
+    Route::post('/comite-academico/remitir', [ComiteAcademicoController::class, 'remitir'])->name('comite.remitir');
 
     // Acciones de Valoración
     Route::post('/valoracion/historial', [ValoracionController::class, 'storeHistorial'])->name('valoracion.historial.store');
