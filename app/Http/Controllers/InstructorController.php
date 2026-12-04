@@ -33,16 +33,31 @@ class InstructorController extends Controller
             ->when($buscar, function ($query, $buscar) {
                 return $query->where(function ($q) use ($buscar) {
                     $q->where('a.nombre', 'LIKE', "%{$buscar}%")
-                      ->orWhere('a.apellido', 'LIKE', "%{$buscar}%")
-                      ->orWhere('a.archivo', 'LIKE', "%{$buscar}%")
-                      ->orWhere('pf.ficha', 'LIKE', "%{$buscar}%");
+                        ->orWhere('a.apellido', 'LIKE', "%{$buscar}%")
+                        ->orWhere('a.archivo', 'LIKE', "%{$buscar}%")
+                        ->orWhere('pf.ficha', 'LIKE', "%{$buscar}%");
                 });
             })
             ->select('a.idAprendiz', 'a.archivo', 'a.nombre', 'a.apellido', 'pf.ficha')
             ->distinct()
             ->get();
 
-        return view('Instructor.inicio', compact('aprendices', 'buscar'));
+        // Consultar todos los seguimientos/archivos subidos por profesionales
+        $seguimientosPorAprendiz = DB::table('procesoaconmpaniamento')
+            ->leftJoin('area', 'procesoaconmpaniamento.idarea', '=', 'area.idarea')
+            ->leftJoin('profesionalcaso', 'procesoaconmpaniamento.idprofesionalcaso', '=', 'profesionalcaso.idprofesionalcaso')
+            ->select(
+                'procesoaconmpaniamento.*',
+                'area.nombre as nombre_area',
+                'profesionalcaso.nombre as nombre_profesional'
+            )
+            ->get()
+            ->groupBy(function ($s) {
+                $nombre = preg_replace('/\s+/', ' ', mb_strtolower(trim($s->nombre_aprendiz ?? '')));
+                return $nombre . '|' . trim($s->ficha ?? '');
+            });
+
+        return view('Instructor.inicio', compact('aprendices', 'buscar', 'seguimientosPorAprendiz'));
     }
 
     /**
@@ -139,21 +154,18 @@ class InstructorController extends Controller
             $rutaArchivo = $aprendizActual->archivo;
 
             if ($request->hasFile('archivo')) {
-                // Elimina el archivo anterior del disco público si existe
                 if ($rutaArchivo && Storage::disk('public')->exists($rutaArchivo)) {
                     Storage::disk('public')->delete($rutaArchivo);
                 }
                 $rutaArchivo = $request->file('archivo')->store('archivos', 'public');
             }
 
-            // Actualiza datos de la tabla aprendiz
             DB::table('aprendiz')->where('idAprendiz', $id)->update([
                 'nombre'   => $request->nombre,
                 'apellido' => $request->apellido,
                 'archivo'  => $rutaArchivo,
             ]);
 
-            // Actualiza ficha y programa
             DB::table('programa_ficha')->where('idAprendiz', $id)->update([
                 'programa_formacion_idPrograma_formacion' => $request->id_programa,
                 'ficha'                                    => $request->ficha,
