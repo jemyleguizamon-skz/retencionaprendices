@@ -105,8 +105,8 @@ class ComiteAcademicoController extends Controller
             return back()->withErrors(['error' => 'No se encontró el aprendiz seleccionado.']);
         }
 
-        $apoyo = DB::table('apoyoinstitucional')->first();
-        $idApoyo = $apoyo->idapoyoinstitucional ?? $apoyo->idApoyoinstitucional ?? $apoyo->id ?? 1;
+        $idApoyo = $this->resolverApoyoPorArea((int) $request->idarea);
+        $fechaActual = now();
 
         DB::table('procesoaconmpaniamento')->insert([
             'nombre_aprendiz'      => trim(($aprendiz->nombre ?? '') . ' ' . ($aprendiz->apellido ?? '')),
@@ -114,10 +114,50 @@ class ComiteAcademicoController extends Controller
             'idarea'               => $request->idarea,
             'idprofesionalcaso'    => $request->idprofesionalcaso,
             'idapoyoinstitucional' => $idApoyo,
-            'fecha_inicio'         => now(),
+            'fecha_inicio'         => $fechaActual,
+            'fecha_fin'            => $fechaActual,
             'archivo'              => null,
         ]);
 
         return back()->with('success', 'Aprendiz remitido correctamente al área de apoyo.');
+    }
+
+    /**
+     * Busca el apoyo institucional que corresponde al área seleccionada.
+     */
+    private function resolverApoyoPorArea(int $idArea): int
+    {
+        $area = DB::table('area')->where('idarea', $idArea)->first();
+        $todosApoyos = DB::table('apoyoinstitucional')->get();
+        $areaTexto = mb_strtolower($area->nombre ?? '');
+
+        $coincidencia = $todosApoyos->first(function ($apoyo) use ($idArea, $areaTexto) {
+            if (isset($apoyo->idarea) && $apoyo->idarea !== null) {
+                return (int) $apoyo->idarea === $idArea;
+            }
+
+            $tipo = mb_strtolower($apoyo->tipo ?? '');
+            if (str_contains($areaTexto, 'psicolog')) {
+                return str_contains($tipo, 'psicosocial') || str_contains($tipo, 'psicolog') || str_contains($tipo, 'emocional');
+            }
+            if (str_contains($areaTexto, 'capellan') || str_contains($areaTexto, 'espiritual')) {
+                return str_contains($tipo, 'espiritual') || str_contains($tipo, 'capellan');
+            }
+            if (str_contains($areaTexto, 'enfermer') || str_contains($areaTexto, 'salud')) {
+                return str_contains($tipo, 'salud') || str_contains($tipo, 'enfermer');
+            }
+            if (str_contains($areaTexto, 'bienestar') || str_contains($areaTexto, 'econom')) {
+                return str_contains($tipo, 'sostenimiento') || str_contains($tipo, 'monitor') || str_contains($tipo, 'bienestar');
+            }
+
+            return false;
+        });
+
+        if ($coincidencia) {
+            return (int) ($coincidencia->idapoyoinstitucional ?? $coincidencia->idApoyoinstitucional ?? $coincidencia->id ?? 1);
+        }
+
+        $primero = $todosApoyos->first();
+        return (int) ($primero->idapoyoinstitucional ?? $primero->idApoyoinstitucional ?? $primero->id ?? 1);
     }
 }
