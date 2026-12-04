@@ -16,30 +16,14 @@
                 <i class="bi bi-shield-check"></i> SPRAS
             </a>
 
-            <div class="d-flex align-items-center gap-3 me-auto ms-3">
-                <a href="{{ route('comite.inicio') }}" class="nav-link text-white fw-semibold small">
-                    <i class="bi bi-house-door-fill me-1"></i> Inicio
-                </a>
-                <a href="#" class="nav-link text-white-50 small">
-                    <i class="bi bi-bell-fill me-1"></i> Notificaciones
-                </a>
-                <a href="#" class="nav-link text-white-50 small">
-                    <i class="bi bi-calendar-event me-1"></i> Calendario
-                </a>
-            </div>
-
-            <div class="input-group input-group-sm w-auto">
-                <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
-                <input type="text" id="buscadorAprendiz" class="form-control border-start-0 ps-0 shadow-none" placeholder="Buscar aprendiz o ficha...">
-            <button class="navbar-tog
-            gler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent">
+            <button class="navbar-toggler border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent">
                 <span class="navbar-toggler-icon"></span>
             </button>
-            
+
             <div class="collapse navbar-collapse" id="navbarSupportedContent">
-                <ul class="navbar-nav me-auto mb-2 mb-lg-0 fw-semibold">
+                <ul class="navbar-nav me-auto mb-2 mb-lg-0 fw-semibold ms-lg-3">
                     <li class="nav-item">
-                        <a class="nav-link active d-flex align-items-center gap-1" href="{{ route('login') }}">
+                        <a class="nav-link active d-flex align-items-center gap-1" href="{{ route('comite.inicio') }}">
                             <i class="bi bi-house-door-fill"></i> Inicio
                         </a>
                     </li>
@@ -54,13 +38,11 @@
                         </a>
                     </li>
                 </ul>
-                
-                <form class="d-flex" role="search" action="#" method="GET">
-                    <div class="input-group">
-                        <span class="input-group-text bg-white border-0 text-muted"><i class="bi bi-search"></i></span>
-                        <input class="form-control border-0 shadow-none ps-0" type="search" placeholder="Buscar aprendiz..." style="width: 170px;">
-                    </div>
-                </form>
+
+                <div class="input-group input-group-sm w-auto">
+                    <span class="input-group-text bg-white border-end-0 text-muted"><i class="bi bi-search"></i></span>
+                    <input type="text" id="buscadorAprendiz" class="form-control border-start-0 ps-0 shadow-none" placeholder="Buscar aprendiz o ficha...">
+                </div>
             </div>
         </div>
     </nav>
@@ -81,6 +63,12 @@
                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Cerrar"></button>
             </div>
         @endif
+
+        @php
+            $gruposSeguimiento = ($seguimientos ?? collect())->groupBy(function ($item) {
+                return strtolower(trim($item->nombre_aprendiz ?? '')) . '|' . ($item->ficha ?? '');
+            });
+        @endphp
 
         <div class="card border-0 rounded-4 shadow-sm overflow-hidden bg-white">
             <!-- Encabezado de Tarjeta -->
@@ -108,7 +96,7 @@
                 <li class="nav-item" role="presentation">
                     <button class="nav-link fw-semibold text-secondary d-flex align-items-center gap-2" id="seguimiento-tab" data-bs-toggle="tab" data-bs-target="#seguimiento" type="button" role="tab">
                         <i class="bi bi-clipboard2-check-fill"></i> Seguimiento General
-                        <span class="badge rounded-pill bg-success-subtle text-success">{{ ($seguimientos ?? collect())->count() }}</span>
+                        <span class="badge rounded-pill bg-success-subtle text-success">{{ $gruposSeguimiento->count() }}</span>
                     </button>
                 </li>
             </ul>
@@ -126,7 +114,7 @@
                                     <th class="py-3">Ficha</th>
                                     <th class="py-3">Instructor Responsable</th>
                                     <th class="py-3">Fecha Ingreso</th>
-                                    <th class="py-3">Plantilla Adjunta</th>
+                                    <th class="py-3">Archivo del Instructor</th>
                                     <th class="pe-4 py-3 text-end">Acción</th>
                                 </tr>
                             </thead>
@@ -155,7 +143,7 @@
                                         <td>
                                             @if (!empty($aprendiz->archivo))
                                                 <a href="{{ asset('storage/' . $aprendiz->archivo) }}" target="_blank" class="btn btn-outline-success btn-sm rounded-3">
-                                                    <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Documento
+                                                    <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Archivo (Instructor)
                                                 </a>
                                             @else
                                                 <span class="text-muted small">Sin archivo</span>
@@ -186,7 +174,7 @@
                     </div>
                 </div>
 
-                <!-- PESTAÑA 2: SEGUIMIENTO GENERAL (usa $seguimientos de tu controlador) -->
+                <!-- PESTAÑA 2: SEGUIMIENTO GENERAL (Agrupado 1 fila por aprendiz) -->
                 <div class="tab-pane fade" id="seguimiento" role="tabpanel">
                     <div class="table-responsive">
                         <table class="table table-hover align-middle mb-0">
@@ -195,17 +183,21 @@
                                     <th class="ps-4 py-3">Aprendiz</th>
                                     <th class="py-3">Ficha</th>
                                     <th class="py-3">Área de Apoyo</th>
-                                    <th class="py-3">Profesional</th>
-                                    <th class="py-3">Fecha</th>
-                                    <th class="pe-4 py-3">Seguimiento (Archivo)</th>
+                                    <th class="py-3">Instructor / Profesional</th>
+                                    <th class="py-3">Última Fecha</th>
+                                    <th class="pe-4 py-3">Historial de Archivos</th>
                                 </tr>
                             </thead>
                             <tbody>
-                                @forelse ($seguimientos ?? collect() as $item)
+                                @forelse ($gruposSeguimiento as $clave => $historial)
                                     @php
-                                        $nombreAprendiz = trim($item->nombre_aprendiz ?? 'Aprendiz');
+                                        $historialOrdenado = $historial->sortByDesc('idProcesoaconmpaniamento')->sortByDesc('fecha_inicio')->values();
+                                        $ultimo = $historialOrdenado->first();
+                                        $modalId = 'modalHistorialComite_' . $loop->index;
+
+                                        $nombreAprendiz = trim($ultimo->nombre_aprendiz ?? 'Aprendiz');
                                         $inicial = strtoupper(mb_substr($nombreAprendiz, 0, 1));
-                                        $areaNombre = strtolower(trim($item->nombre_area ?? ''));
+                                        $areaNombre = strtolower(trim($ultimo->nombre_area ?? ''));
                                         $claseArea = match (true) {
                                             str_contains($areaNombre, 'bienestar') => 'bg-success-subtle text-success',
                                             str_contains($areaNombre, 'psicolog')  => 'bg-info-subtle text-info-emphasis',
@@ -223,24 +215,29 @@
                                         </td>
                                         <td>
                                             <span class="badge rounded-pill bg-success-subtle text-success border border-success-subtle px-3 py-1 fw-semibold">
-                                                # {{ $item->ficha }}
+                                                # {{ $ultimo->ficha }}
                                             </span>
                                         </td>
                                         <td>
                                             <span class="badge rounded-pill px-3 py-2 fw-semibold {{ $claseArea }}">
-                                                {{ $item->nombre_area ?? 'Sin área' }}
+                                                {{ $ultimo->nombre_area ?? 'Sin área' }}
                                             </span>
                                         </td>
-                                        <td class="text-secondary">{{ $item->nombre_profesional ?? 'Profesional Asignado' }}</td>
-                                        <td class="text-muted small">{{ $item->fecha ?? '-' }}</td>
-                                        <td class="pe-4">
-                                            @if (!empty($item->archivo))
-                                                <a href="{{ asset('storage/' . $item->archivo) }}" target="_blank" class="btn btn-outline-success btn-sm rounded-3">
-                                                    <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Documento
-                                                </a>
-                                            @else
-                                                <span class="text-muted small">Sin archivo</span>
+                                        <td class="small">
+                                            @if (!empty($ultimo->nombre_instructor))
+                                                <div class="text-dark"><strong>Inst:</strong> {{ $ultimo->nombre_instructor }}</div>
                                             @endif
+                                            <div class="text-secondary"><strong>Prof:</strong> {{ $ultimo->nombre_profesional ?? 'Profesional Asignado' }}</div>
+                                        </td>
+                                        <td class="text-muted small">{{ $ultimo->fecha_inicio ?? $ultimo->fecha ?? '-' }}</td>
+                                        <td class="pe-4">
+                                            <button type="button"
+                                                    class="btn btn-outline-success btn-sm rounded-3 fw-semibold"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#{{ $modalId }}">
+                                                <i class="bi bi-clock-history me-1"></i> Ver Historial
+                                                <span class="badge rounded-pill bg-success ms-1">{{ $historialOrdenado->count() }}</span>
+                                            </button>
                                         </td>
                                     </tr>
                                 @empty
@@ -259,6 +256,79 @@
         </div>
     </div>
 
+    <!-- Modales de Historial (Comité Académico: muestra archivo de Instructor y archivos de Profesional) -->
+    @foreach ($gruposSeguimiento as $clave => $historial)
+        @php
+            $historialOrdenado = $historial->sortByDesc('idProcesoaconmpaniamento')->sortByDesc('fecha_inicio')->values();
+            $ultimo = $historialOrdenado->first();
+            $modalId = 'modalHistorialComite_' . $loop->index;
+        @endphp
+        <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content border-0 rounded-4 shadow">
+                    <div class="modal-header bg-success text-white rounded-top-4 border-0">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-folder2-open me-2"></i>Historial de {{ $ultimo->nombre_aprendiz }} (Ficha #{{ $ultimo->ficha }})
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body p-4">
+
+                        <!-- Reporte inicial del Instructor (si existe) -->
+                        @if (!empty($ultimo->archivo_instructor) || !empty($ultimo->nombre_instructor))
+                            <div class="p-3 rounded-3 bg-light border mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                                <div>
+                                    <span class="badge bg-primary-subtle text-primary mb-1">Reporte Inicial — Instructor</span>
+                                    <div class="fw-semibold text-dark">{{ $ultimo->nombre_instructor ?? 'Instructor Responsable' }}</div>
+                                </div>
+                                <div>
+                                    @if (!empty($ultimo->archivo_instructor))
+                                        <a href="{{ asset('storage/' . $ultimo->archivo_instructor) }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-3">
+                                            <i class="bi bi-file-earmark-arrow-down me-1"></i> Archivo del Instructor
+                                        </a>
+                                    @else
+                                        <span class="text-muted small">Sin archivo adjunto del instructor</span>
+                                    @endif
+                                </div>
+                            </div>
+                        @endif
+
+                        <!-- Seguimientos del Profesional -->
+                        <div class="fw-bold small text-secondary text-uppercase mb-2">Seguimientos del Área de Apoyo</div>
+                        <div class="list-group list-group-flush">
+                            @foreach ($historialOrdenado as $registro)
+                                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 px-0 py-3">
+                                    <div>
+                                        <span class="badge bg-success-subtle text-success mb-1">Profesional — {{ $registro->nombre_area ?? 'Área de Apoyo' }}</span>
+                                        <div class="fw-semibold text-dark">
+                                            {{ $registro->nombre_profesional ?? 'Profesional Asignado' }}
+                                        </div>
+                                        <div class="small text-muted">
+                                            <i class="bi bi-calendar3 me-1"></i> {{ $registro->fecha_inicio ?? $registro->fecha ?? '-' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        @if (!empty($registro->archivo))
+                                            <a href="{{ asset('storage/' . $registro->archivo) }}" target="_blank" class="btn btn-outline-success btn-sm rounded-3">
+                                                <i class="bi bi-file-earmark-arrow-down me-1"></i> Archivo del Profesional
+                                            </a>
+                                        @else
+                                            <span class="text-muted small">Sin archivo del profesional</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-light border rounded-pill px-4" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endforeach
+
     <!-- Modal para Remitir Aprendiz a un Área de Apoyo -->
     <div class="modal fade" id="modalRemitir" tabindex="-1" aria-labelledby="modalRemitirLabel" aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
@@ -270,7 +340,7 @@
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
                 </div>
 
-                <form action="{{ route('comite.remitir') }}" method="POST">
+                <form action="{{ Route::has('comite.remitir') ? route('comite.remitir') : '#' }}" method="POST">
                     @csrf
                     <div class="modal-body p-4">
                         <input type="hidden" name="id_aprendiz" id="modal_id_aprendiz">
@@ -290,7 +360,6 @@
                                 @endforeach
                             </select>
 
-                            <!-- Vista previa del color predeterminado -->
                             <div class="mt-2 d-flex align-items-center gap-2">
                                 <span class="small text-muted">Etiqueta asignada:</span>
                                 <span id="preview_area_badge" class="badge rounded-pill px-3 py-2 fw-semibold bg-secondary-subtle text-secondary">
@@ -337,7 +406,6 @@
             return 'bg-primary-subtle text-primary';
         }
 
-        // Cargar datos del aprendiz al abrir el modal
         document.querySelectorAll('.btn-remitir').forEach(btn => {
             btn.addEventListener('click', function () {
                 document.getElementById('modal_id_aprendiz').value = this.dataset.id;
@@ -351,7 +419,6 @@
             });
         });
 
-        // Vista previa del color predeterminado al elegir área
         document.getElementById('idarea').addEventListener('change', function () {
             const nombreArea = this.options[this.selectedIndex].text;
             const badge = document.getElementById('preview_area_badge');
@@ -359,7 +426,6 @@
             badge.className = 'badge rounded-pill px-3 py-2 fw-semibold ' + obtenerClaseArea(nombreArea);
         });
 
-        // Buscador en vivo para ambas tablas
         document.getElementById('buscadorAprendiz').addEventListener('input', function () {
             const filtro = this.value.toLowerCase().trim();
             document.querySelectorAll('.fila-aprendiz').forEach(fila => {

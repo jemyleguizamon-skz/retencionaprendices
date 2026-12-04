@@ -65,6 +65,13 @@
             </div>
         </div>
 
+        @php
+            // Agrupar por aprendiz + ficha para mostrar una sola fila por aprendiz
+            $grupos = $valoraciones->groupBy(function ($item) {
+                return strtolower(trim($item->nombre_aprendiz ?? '')) . '|' . ($item->ficha ?? '');
+            });
+        @endphp
+
         <!-- Tabla de Mis Valoraciones Registradas -->
         <div class="card border-0 shadow-sm rounded-3 overflow-hidden">
             <div class="card-header bg-success text-white py-3 px-4 d-flex flex-wrap align-items-center justify-content-between gap-2">
@@ -83,7 +90,7 @@
                     </form>
 
                     <span class="badge bg-white text-success fw-bold px-3 py-2 rounded-pill">
-                        {{ $valoraciones->count() }} {{ $valoraciones->count() === 1 ? 'Registro' : 'Registros' }}
+                        {{ $grupos->count() }} {{ $grupos->count() === 1 ? 'Registro' : 'Registros' }}
                     </span>
                 </div>
             </div>
@@ -102,26 +109,31 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @forelse ($valoraciones as $item)
+                        @forelse ($grupos as $clave => $historial)
+                            @php
+                                $historialOrdenado = $historial->sortByDesc('idProcesoaconmpaniamento')->sortByDesc('fecha_inicio')->values();
+                                $ultimo = $historialOrdenado->first();
+                                $modalId = 'modalHistorial_' . $loop->index;
+                            @endphp
                             <tr>
-                                <td class="ps-4 py-3 fw-bold text-dark">{{ $item->nombre_aprendiz }}</td>
+                                <td class="ps-4 py-3 fw-bold text-dark">{{ $ultimo->nombre_aprendiz }}</td>
                                 <td>
-                                    <span class="badge bg-secondary px-2 py-1"># {{ $item->ficha }}</span>
+                                    <span class="badge bg-secondary px-2 py-1"># {{ $ultimo->ficha }}</span>
                                 </td>
-                                <td class="text-secondary">{{ $item->area_nombre }}</td>
-                                <td class="text-secondary">{{ $item->apoyo_nombre ?? 'Seguimiento' }}</td>
-                                <td class="text-muted small">{{ $item->fecha_inicio }}</td>
+                                <td class="text-secondary">{{ $ultimo->area_nombre }}</td>
+                                <td class="text-secondary">{{ $ultimo->apoyo_nombre ?? 'Seguimiento' }}</td>
+                                <td class="text-muted small">{{ $ultimo->fecha_inicio }}</td>
                                 <td>
-                                    @if (!empty($item->archivo))
-                                        <a href="{{ asset('storage/' . $item->archivo) }}" target="_blank" class="btn btn-outline-success btn-sm">
-                                            <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Documento
-                                        </a>
-                                    @else
-                                        <span class="text-muted small">Sin archivo</span>
-                                    @endif
+                                    <button type="button"
+                                            class="btn btn-outline-success btn-sm fw-semibold"
+                                            data-bs-toggle="modal"
+                                            data-bs-target="#{{ $modalId }}">
+                                        <i class="bi bi-clock-history me-1"></i> Ver Historial
+                                        <span class="badge bg-success ms-1">{{ $historialOrdenado->count() }}</span>
+                                    </button>
                                 </td>
                                 <td class="pe-4 text-end">
-                                    <a href="{{ route('valoracion.edit', $item->idProcesoaconmpaniamento) }}" class="btn btn-primary btn-sm">
+                                    <a href="{{ route('valoracion.edit', $ultimo->idProcesoaconmpaniamento) }}" class="btn btn-primary btn-sm">
                                         <i class="bi bi-pencil-square me-1"></i> Editar
                                     </a>
                                 </td>
@@ -140,6 +152,58 @@
         </div>
 
     </div>
+
+    <!-- Modales de Historial por Aprendiz -->
+    @foreach ($grupos as $clave => $historial)
+        @php
+            $historialOrdenado = $historial->sortByDesc('idProcesoaconmpaniamento')->sortByDesc('fecha_inicio')->values();
+            $ultimo = $historialOrdenado->first();
+            $modalId = 'modalHistorial_' . $loop->index;
+        @endphp
+        <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content border-0 rounded-4 shadow">
+                    <div class="modal-header bg-success text-white rounded-top-4 border-0">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-folder2-open me-2"></i>Historial de {{ $ultimo->nombre_aprendiz }} (Ficha #{{ $ultimo->ficha }})
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body p-4">
+                        <div class="list-group list-group-flush">
+                            @foreach ($historialOrdenado as $registro)
+                                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 px-0 py-3">
+                                    <div>
+                                        <div class="fw-semibold text-dark">
+                                            <i class="bi bi-calendar3 me-1 text-success"></i> {{ $registro->fecha_inicio }}
+                                        </div>
+                                        <div class="small text-secondary">
+                                            {{ $registro->area_nombre }} — {{ $registro->apoyo_nombre ?? 'Seguimiento' }}
+                                        </div>
+                                    </div>
+                                    <div class="d-flex align-items-center gap-2">
+                                        @if (!empty($registro->archivo))
+                                            <a href="{{ asset('storage/' . $registro->archivo) }}" target="_blank" class="btn btn-outline-success btn-sm">
+                                                <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Documento
+                                            </a>
+                                        @else
+                                            <span class="text-muted small">Sin archivo</span>
+                                        @endif
+                                        <a href="{{ route('valoracion.edit', $registro->idProcesoaconmpaniamento) }}" class="btn btn-outline-primary btn-sm">
+                                            <i class="bi bi-pencil-square me-1"></i> Editar
+                                        </a>
+                                    </div>
+                                </div>
+                            @endforeach
+                        </div>
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-light border rounded-pill px-4" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endforeach
 
     <!-- Bootstrap 5 JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>

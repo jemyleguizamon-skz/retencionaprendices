@@ -73,7 +73,7 @@
                             <i class="bi bi-hand-index-thumb-fill fs-4"></i>
                         </div>
                         <div>
-                            <h4 class="fw-bold mb-1 text-dark">¡Hola de nuevo, {{ Auth::user()->name }}!</h4>
+                            <h4 class="fw-bold mb-1 text-dark">¡Hola de nuevo, {{ Auth::user()->nombre ?? Auth::user()->name ?? Auth::user()->apellido ?? 'Instructor' }}!</h4>
                             <p class="text-muted mb-0 small">Sistema para la Prevención y Retención del Aprendiz SENA.</p>
                         </div>
                     </div>
@@ -100,13 +100,19 @@
                                     <tr>
                                         <th class="ps-4 py-3">Aprendiz</th>
                                         <th class="py-3">Apellido</th>
-                                        <th class="py-3">Archivo Adjunto</th>
+                                        <th class="py-3">Archivos / Historial</th>
                                         <th class="py-3">Ficha / Programa</th>
                                         <th class="pe-4 py-3 text-center">Acciones</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @forelse ($aprendices as $aprendiz)
+                                        @php
+                                            $clave = strtolower(trim($aprendiz->nombre . ' ' . $aprendiz->apellido)) . '|' . $aprendiz->ficha;
+                                            $seguimientosProf = ($seguimientosPorAprendiz[$clave] ?? $aprendiz->seguimientos ?? collect());
+                                            $totalArchivos = (!empty($aprendiz->archivo) ? 1 : 0) + $seguimientosProf->whereNotNull('archivo')->count();
+                                            $modalId = 'modalArchivos_' . $loop->index;
+                                        @endphp
                                         <tr>
                                             <td class="ps-4 fw-semibold text-dark">
                                                 <div class="d-flex align-items-center gap-2">
@@ -119,13 +125,13 @@
                                             <td class="text-secondary">{{ $aprendiz->apellido }}</td>
                                             
                                             <td class="fw-bold text-secondary">
-                                                @if (!empty($aprendiz->archivo))
-                                                    <a href="{{ asset('storage/' . $aprendiz->archivo) }}" target="_blank" class="btn btn-sm btn-outline-success rounded-pill px-3 d-inline-flex align-items-center gap-1">
-                                                        <i class="bi bi-file-earmark-arrow-down"></i> Ver Archivo
-                                                    </a>
-                                                @else
-                                                    <span class="badge bg-light text-muted border px-2 py-1">Sin Archivo</span>
-                                                @endif
+                                                <button type="button"
+                                                        class="btn btn-sm btn-outline-success rounded-pill px-3 d-inline-flex align-items-center gap-1 fw-semibold"
+                                                        data-bs-toggle="modal"
+                                                        data-bs-target="#{{ $modalId }}">
+                                                    <i class="bi bi-folder2-open"></i> Ver Archivos
+                                                    <span class="badge bg-success rounded-pill ms-1">{{ $totalArchivos }}</span>
+                                                </button>
                                             </td>
 
                                             <td>
@@ -164,9 +170,9 @@
                             <i class="bi bi-person-badge"></i>
                         </div>
 
-                        <h6 class="fw-bold mb-1 text-dark fs-5">{{ auth()->user()->name }} {{ auth()->user()->apellido ?? '' }}</h6>
+                        <h6 class="fw-bold mb-1 text-dark fs-5">{{ auth()->user()->nombre ?? auth()->user()->name ?? '' }} {{ auth()->user()->apellido ?? '' }}</h6>
                         <span class="badge bg-success px-3 py-2 rounded-pill mb-3">
-                            {{ ucfirst(auth()->user()->role ?? 'Instructor SENA') }}
+                            {{ ucfirst(auth()->user()->rol ?? auth()->user()->role ?? 'Instructor SENA') }}
                         </span>
 
                         <hr class="my-3 opacity-25">
@@ -189,6 +195,83 @@
 
         </div>
     </div>
+
+    <!-- Modales: Todos los archivos de cada aprendiz (Instructor + Profesionales) -->
+    @foreach ($aprendices as $aprendiz)
+        @php
+            $clave = strtolower(trim($aprendiz->nombre . ' ' . $aprendiz->apellido)) . '|' . $aprendiz->ficha;
+            $seguimientosProf = ($seguimientosPorAprendiz[$clave] ?? $aprendiz->seguimientos ?? collect())
+                ->sortByDesc('idProcesoaconmpaniamento')
+                ->sortByDesc('fecha_inicio');
+            $modalId = 'modalArchivos_' . $loop->index;
+        @endphp
+        <div class="modal fade" id="{{ $modalId }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered modal-lg">
+                <div class="modal-content border-0 rounded-4 shadow">
+                    <div class="modal-header bg-success text-white rounded-top-4 border-0">
+                        <h5 class="modal-title fw-bold">
+                            <i class="bi bi-folder2-open me-2"></i>Archivos de {{ $aprendiz->nombre }} {{ $aprendiz->apellido }} (Ficha #{{ $aprendiz->ficha }})
+                        </h5>
+                        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+                    </div>
+                    <div class="modal-body p-4">
+
+                        <!-- Archivo inicial del Instructor -->
+                        <div class="p-3 rounded-3 bg-light border mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                            <div>
+                                <span class="badge bg-primary-subtle text-primary mb-1">Archivo del Instructor (Reporte Inicial)</span>
+                                <div class="fw-semibold text-dark">Registrado por ti</div>
+                            </div>
+                            <div>
+                                @if (!empty($aprendiz->archivo))
+                                    <a href="{{ asset('storage/' . $aprendiz->archivo) }}" target="_blank" class="btn btn-outline-primary btn-sm rounded-3">
+                                        <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Archivo
+                                    </a>
+                                @else
+                                    <span class="text-muted small">Sin archivo adjunto</span>
+                                @endif
+                            </div>
+                        </div>
+
+                        <!-- Archivos subidos por Profesionales (Área de Apoyo) -->
+                        <div class="fw-bold small text-secondary text-uppercase mb-2">Seguimientos del Profesional (Área de Apoyo)</div>
+                        <div class="list-group list-group-flush">
+                            @forelse ($seguimientosProf as $seg)
+                                <div class="list-group-item d-flex flex-wrap justify-content-between align-items-center gap-2 px-0 py-3">
+                                    <div>
+                                        <span class="badge bg-success-subtle text-success mb-1">
+                                            Profesional — {{ $seg->nombre_area ?? 'Área de Apoyo' }}
+                                        </span>
+                                        <div class="fw-semibold text-dark">{{ $seg->nombre_profesional ?? 'Profesional Asignado' }}</div>
+                                        <div class="small text-muted">
+                                            <i class="bi bi-calendar3 me-1"></i> {{ $seg->fecha_inicio ?? $seg->fecha ?? '-' }}
+                                        </div>
+                                    </div>
+                                    <div>
+                                        @if (!empty($seg->archivo))
+                                            <a href="{{ asset('storage/' . $seg->archivo) }}" target="_blank" class="btn btn-outline-success btn-sm rounded-3">
+                                                <i class="bi bi-file-earmark-arrow-down me-1"></i> Ver Archivo
+                                            </a>
+                                        @else
+                                            <span class="text-muted small">Sin archivo</span>
+                                        @endif
+                                    </div>
+                                </div>
+                            @empty
+                                <div class="text-muted small py-3 text-center">
+                                    Aún no hay seguimientos registrados por un profesional para este aprendiz.
+                                </div>
+                            @endforelse
+                        </div>
+
+                    </div>
+                    <div class="modal-footer border-0">
+                        <button type="button" class="btn btn-light border rounded-pill px-4" data-bs-dismiss="modal">Cerrar</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    @endforeach
 
     <!-- Bootstrap JS Bundle -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
