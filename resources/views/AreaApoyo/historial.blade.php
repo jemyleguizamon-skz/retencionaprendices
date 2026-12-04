@@ -120,14 +120,21 @@
                                 </div>
                             </div>
 
-                            <!-- 4. Archivo de Seguimiento -->
+                            <!-- 4. Archivo de Seguimiento + Descarga de Plantilla -->
                             <div class="mb-4">
-                                <label class="form-label fw-bold">Adjuntar Archivo de Seguimiento del Aprendiz</label>
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label fw-bold mb-0">Adjuntar Archivo de Seguimiento del Aprendiz</label>
+                                    <a href="{{ asset('plantillas/Plantilla_Reporte_Profesional.docx') }}"
+                                       download
+                                       class="text-primary fw-semibold text-decoration-none small">
+                                        <i class="bi bi-download me-1"></i>Descargar plantilla (.docx)
+                                    </a>
+                                </div>
                                 <div class="input-group">
                                     <span class="input-group-text bg-light text-muted"><i class="bi bi-file-earmark-arrow-up"></i></span>
                                     <input type="file" class="form-control" name="archivo_seguimiento" accept=".pdf,.doc,.docx,.png,.jpg,.jpeg">
                                 </div>
-                                <div class="form-text">Formatos permitidos: PDF, Word (DOC/DOCX) o Imágenes (PNG/JPG).</div>
+                                <div class="form-text">Descarga la plantilla por sesión, diligénciala y súbela en PDF, Word (DOC/DOCX) o Imagen (PNG/JPG).</div>
                             </div>
 
                             <!-- Botón de Envío -->
