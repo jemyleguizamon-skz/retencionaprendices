@@ -32,18 +32,24 @@
                     @csrf
                     @method('PUT')
 
+                    <!-- 1. PRIMERO: Ficha -->
                     <div class="mb-3">
-                        <label for="nombre_aprendiz" class="form-label fw-bold">Nombre del Aprendiz</label>
-                        <input type="text" class="form-control" id="nombre_aprendiz" name="nombre_aprendiz" value="{{ old('nombre_aprendiz', $valoracion->nombre_aprendiz) }}" required>
-                    </div>
-
-                    <div class="mb-3">
-                        <label for="ficha" class="form-label fw-bold">Ficha</label>
-                        <select class="form-select" id="ficha" name="ficha" required>
+                        <label for="select_ficha" class="form-label fw-bold">Ficha</label>
+                        <select class="form-select" id="select_ficha" name="ficha" required>
                             <option value="">Seleccione una ficha</option>
                             @foreach($fichas as $f)
-                                <option value="{{ $f->ficha }}" {{ $valoracion->ficha == $f->ficha ? 'selected' : '' }}>{{ $f->ficha }}</option>
+                                <option value="{{ $f }}" {{ old('ficha', $valoracion->ficha) == $f ? 'selected' : '' }}>
+                                    Ficha: {{ $f }}
+                                </option>
                             @endforeach
+                        </select>
+                    </div>
+
+                    <!-- 2. SEGUNDO: Nombre del Aprendiz (Lista Anidada) -->
+                    <div class="mb-3">
+                        <label for="select_aprendiz" class="form-label fw-bold">Nombre del Aprendiz</label>
+                        <select class="form-select" id="select_aprendiz" name="nombre_aprendiz" required>
+                            <option value="">Seleccione un aprendiz</option>
                         </select>
                     </div>
 
@@ -91,5 +97,59 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        const aprendicesData = @json($aprendicesInstructor);
+        const aprendizActual = @json(old('nombre_aprendiz', $valoracion->nombre_aprendiz));
+
+        const selectFicha = document.getElementById('select_ficha');
+        const selectAprendiz = document.getElementById('select_aprendiz');
+
+        function cargarAprendicesPorFicha(fichaSeleccionada, seleccionadoPrevio = null) {
+            selectAprendiz.innerHTML = '';
+
+            if (!fichaSeleccionada) {
+                selectAprendiz.innerHTML = '<option value="">-- Seleccione primero una ficha --</option>';
+                selectAprendiz.disabled = true;
+                return;
+            }
+
+            const filtrados = aprendicesData.filter(item => String(item.ficha) === String(fichaSeleccionada));
+
+            selectAprendiz.innerHTML = '<option value="">-- Seleccione el Aprendiz --</option>';
+            let encontrado = false;
+
+            filtrados.forEach(aprendiz => {
+                const option = document.createElement('option');
+                option.value = aprendiz.nombre;
+                option.textContent = aprendiz.nombre;
+                if (seleccionadoPrevio && String(aprendiz.nombre) === String(seleccionadoPrevio)) {
+                    option.selected = true;
+                    encontrado = true;
+                }
+                selectAprendiz.appendChild(option);
+            });
+
+            // Mantiene el aprendiz guardado previamente si ya no estuviera activo en la lista
+            if (seleccionadoPrevio && !encontrado) {
+                const optionActual = document.createElement('option');
+                optionActual.value = seleccionadoPrevio;
+                optionActual.textContent = seleccionadoPrevio;
+                optionActual.selected = true;
+                selectAprendiz.appendChild(optionActual);
+            }
+
+            selectAprendiz.disabled = false;
+        }
+
+        selectFicha.addEventListener('change', function () {
+            cargarAprendicesPorFicha(this.value);
+        });
+
+        // Cargar automáticamente los aprendices de la ficha actual al abrir la vista de edición
+        if (selectFicha.value) {
+            cargarAprendicesPorFicha(selectFicha.value, aprendizActual);
+        }
+    </script>
 </body>
 </html>

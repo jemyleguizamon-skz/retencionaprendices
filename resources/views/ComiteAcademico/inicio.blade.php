@@ -59,9 +59,12 @@
                     <i class="bi bi-people-fill fs-5"></i>
                     <h5 class="mb-0 fw-bold">Comité Académico — Gestión y Seguimiento de Aprendices</h5>
                 </div>
-                <a href="{{ route('comite.inicio') }}" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold text-success shadow-sm">
-                    <i class="bi bi-arrow-left me-1"></i> Volver a Registro
-                </a>
+                <form action="{{ route('logout') }}" method="POST" class="m-0">
+                    @csrf
+                    <button type="submit" class="btn btn-light btn-sm rounded-pill px-3 fw-semibold text-success shadow-sm">
+                        <i class="bi bi-box-arrow-right me-1"></i> Cerrar sesión
+                    </button>
+                </form>
             </div>
 
             <!-- Pestañas -->

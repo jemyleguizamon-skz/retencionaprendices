@@ -9,73 +9,186 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class ValoracionController extends Controller
 {
-    public function create()
+    /**
+     * Obtiene el registro del profesional autenticado (idprofesionalcaso y area_idarea).
+     */
+    private function obtenerProfesionalSesion()
     {
-        $fichas = DB::table('programa_ficha')
-                    ->select('ficha')
-                    ->distinct()
-                    ->orderBy('ficha', 'asc')
-                    ->get();
+        $nombreRealSesion = 'Profesional SENA';
 
-        $areas = DB::table('area')
-                ->select('idarea', 'nombre')
-                ->get();
+        if (Auth::check()) {
+            $user = Auth::user();
+            $primerNombre = $user->name ?? $user->nombre ?? $user->nombres ?? '';
+            $apellido     = $user->lastname ?? $user->apellido ?? $user->apellidos ?? '';
+            $completo     = trim($primerNombre . ' ' . $apellido);
 
-        $profesionales = DB::table('profesionalcaso')
-                        ->select('idprofesionalcaso', 'nombre')
-                        ->get();
+            if ($completo !== '') {
+                $nombreRealSesion = $completo;
+            }
+        }
 
-        $apoyos = DB::table('apoyoinstitucional')->get();
+        $profesional = DB::table('profesionalcaso')
+            ->leftJoin('area', 'profesionalcaso.area_idarea', '=', 'area.idarea')
+            ->select(
+                'profesionalcaso.idprofesionalcaso',
+                'profesionalcaso.nombre',
+                'profesionalcaso.area_idarea',
+                'area.nombre as area_nombre'
+            )
+            ->whereRaw('LOWER(TRIM(profesionalcaso.nombre)) = ?', [mb_strtolower(trim($nombreRealSesion))])
+            ->first();
 
-        return view('AreaApoyo.inicio', compact('fichas', 'areas', 'profesionales', 'apoyos'));
+        if ($profesional && $profesional->area_idarea) {
+            return $profesional;
+        }
+
+        $areaDefault = DB::table('area')
+            ->where('nombre', 'LIKE', '%psicolog%')
+            ->first() ?? DB::table('area')->first();
+
+        $areaId = $areaDefault ? $areaDefault->idarea : 1;
+
+        if ($profesional) {
+            DB::table('profesionalcaso')
+                ->where('idprofesionalcaso', $profesional->idprofesionalcaso)
+                ->update(['area_idarea' => $areaId]);
+
+            $profesional->area_idarea = $areaId;
+            $profesional->area_nombre = $areaDefault->nombre ?? 'Área de Apoyo';
+            return $profesional;
+        }
+
+        $nuevoId = DB::table('profesionalcaso')->insertGetId([
+            'nombre'      => $nombreRealSesion,
+            'area_idarea' => $areaId,
+        ]);
+
+        return (object) [
+            'idprofesionalcaso' => $nuevoId,
+            'nombre'            => $nombreRealSesion,
+            'area_idarea'       => $areaId,
+            'area_nombre'       => $areaDefault->nombre ?? 'Área de Apoyo',
+        ];
+    }
+
+    /**
+     * Resuelve automáticamente el idapoyoinstitucional según el área del profesional.
+     */
+    private function obtenerApoyoPorDefecto($profesional): int
+    {
+        $todosApoyos = DB::table('apoyoinstitucional')->get();
+        $areaTexto = mb_strtolower($profesional->area_nombre ?? '');
+
+        $coincidencia = $todosApoyos->first(function ($apoyo) use ($profesional, $areaTexto) {
+            if (isset($apoyo->idarea) && $apoyo->idarea !== null) {
+                return (int) $apoyo->idarea === (int) $profesional->area_idarea;
+            }
+
+            $tipo = mb_strtolower($apoyo->tipo ?? '');
+            if (str_contains($areaTexto, 'psicolog')) {
+                return str_contains($tipo, 'psicosocial') || str_contains($tipo, 'psicolog') || str_contains($tipo, 'emocional');
+            }
+            if (str_contains($areaTexto, 'capellan') || str_contains($areaTexto, 'espiritual')) {
+                return str_contains($tipo, 'espiritual') || str_contains($tipo, 'capellan');
+            }
+            if (str_contains($areaTexto, 'enfermer') || str_contains($areaTexto, 'salud')) {
+                return str_contains($tipo, 'salud') || str_contains($tipo, 'enfermer');
+            }
+            if (str_contains($areaTexto, 'bienestar') || str_contains($areaTexto, 'econom')) {
+                return str_contains($tipo, 'sostenimiento') || str_contains($tipo, 'monitor') || str_contains($tipo, 'bienestar');
+            }
+
+            return false;
+        });
+
+        if ($coincidencia) {
+            return (int) $coincidencia->idapoyoinstitucional;
+        }
+
+        $primerApoyo = $todosApoyos->first();
+        return $primerApoyo ? (int) $primerApoyo->idapoyoinstitucional : 1;
+    }
+
+    /**
+     * INICIO (/area-apoyo/inicio): Muestra la tabla de valoraciones del profesional.
+     */
+    public function create(Request $request)
+    {
+        $profesional = $this->obtenerProfesionalSesion();
+        $search = $request->input('buscar');
+
+        $query = DB::table('procesoaconmpaniamento')
+            ->join('area', 'procesoaconmpaniamento.idarea', '=', 'area.idarea')
+            ->leftJoin('apoyoinstitucional', 'procesoaconmpaniamento.idapoyoinstitucional', '=', 'apoyoinstitucional.idapoyoinstitucional')
+            ->select(
+                'procesoaconmpaniamento.*',
+                'area.nombre as area_nombre',
+                'apoyoinstitucional.tipo as apoyo_nombre'
+            )
+            ->where('procesoaconmpaniamento.idprofesionalcaso', $profesional->idprofesionalcaso);
+
+        if ($search) {
+            $query->where('procesoaconmpaniamento.nombre_aprendiz', 'LIKE', '%' . $search . '%');
+        }
+
+        $valoraciones = $query->orderBy('procesoaconmpaniamento.fecha_inicio', 'desc')->get();
+        $areaAsignada = $profesional->area_nombre ?? 'Área de Apoyo';
+
+        return view('AreaApoyo.inicio', compact('valoraciones', 'areaAsignada'));
+    }
+
+    /**
+     * FORMULARIO (/area-apoyo/mis-valoraciones): Muestra el formulario de registro.
+     */
+    public function indexHistorial()
+    {
+        $profesional = $this->obtenerProfesionalSesion();
+
+        $aprendicesInstructor = DB::table('programa_ficha')
+            ->join('aprendiz', 'programa_ficha.idAprendiz', '=', 'aprendiz.idAprendiz')
+            ->select(
+                DB::raw("CONCAT(aprendiz.nombre, ' ', aprendiz.apellido) as nombre"),
+                'programa_ficha.ficha'
+            )
+            ->distinct()
+            ->orderBy('nombre', 'asc')
+            ->get();
+
+        $fichas = $aprendicesInstructor->pluck('ficha')->unique()->sort()->values();
+        $areaAsignada = $profesional->area_nombre ?? 'Área de Apoyo';
+
+        return view('AreaApoyo.historial', compact('fichas', 'aprendicesInstructor', 'areaAsignada'));
     }
 
     public function storeHistorial(Request $request)
     {
         $request->validate([
-            'nombre_aprendiz'      => 'required|string',
-            'ficha'                => 'required',
-            'nombre_area'          => 'required',
-            'idapoyoinstitucional' => 'required',
-            'fecha_inicio'         => 'required|date',
-            'archivo_seguimiento'  => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'ficha'               => 'required',
+            'nombre_aprendiz'     => 'required|string',
+            'fecha_inicio'        => 'required|date',
+            'archivo_seguimiento' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
         ]);
 
-        // Obtener el ID del profesional logueado
-        $nombreRealSesion = null;
-        if (Auth::check()) {
-            $user = Auth::user();
-            $primerNombre = $user->name ?? $user->nombre ?? $user->nombres ?? '';
-            $apellido     = $user->lastname ?? $user->apellido ?? $user->apellidos ?? '';
-            $nombreRealSesion = trim($primerNombre . ' ' . $apellido);
-        }
+        $profesional = $this->obtenerProfesionalSesion();
+        $idApoyoDefault = $this->obtenerApoyoPorDefecto($profesional);
 
-        $profesional = DB::table('profesionalcaso')
-            ->where('nombre', $nombreRealSesion)
-            ->first();
-
-        $idProfesional = $profesional ? $profesional->idprofesionalcaso : 0;
-
-        // Manejar la subida del archivo si existe
         $rutaArchivo = null;
         if ($request->hasFile('archivo_seguimiento')) {
-            // Guarda el archivo en storage/app/public/seguimientos
             $rutaArchivo = $request->file('archivo_seguimiento')->store('seguimientos', 'public');
         }
 
-        // Insertar en la base de datos incluyendo la ruta del archivo y fecha_fin
         DB::table('procesoaconmpaniamento')->insert([
             'nombre_aprendiz'      => $request->nombre_aprendiz,
             'ficha'                => $request->ficha,
-            'idarea'               => $request->nombre_area,
-            'idapoyoinstitucional' => $request->idapoyoinstitucional,
+            'idarea'               => $profesional->area_idarea,
+            'idapoyoinstitucional' => $idApoyoDefault,
             'fecha_inicio'         => $request->fecha_inicio,
             'fecha_fin'            => $request->fecha_inicio,
-            'idprofesionalcaso'    => $idProfesional,
+            'idprofesionalcaso'    => $profesional->idprofesionalcaso,
             'archivo'              => $rutaArchivo,
         ]);
 
-        return redirect()->route('valoracion.historial.index')->with('success', 'Valoración guardada exitosamente.');
+        return redirect()->route('area_apoyo.inicio')->with('success', 'Valoración guardada exitosamente.');
     }
 
     public function storeProfesional(Request $request)
@@ -93,86 +206,57 @@ class ValoracionController extends Controller
         return back()->with('success', 'Profesional registrado correctamente.');
     }
 
-    public function indexHistorial(Request $request)
-    {
-        $nombreRealSesion = null;
-
-        if (Auth::check()) {
-            $user = Auth::user();
-            $primerNombre = $user->name ?? $user->nombre ?? $user->nombres ?? '';
-            $apellido     = $user->lastname ?? $user->apellido ?? $user->apellidos ?? '';
-            $nombreRealSesion = trim($primerNombre . ' ' . $apellido);
-        }
-
-        $profesional = DB::table('profesionalcaso')
-            ->where('nombre', $nombreRealSesion)
-            ->first();
-
-        $idProfesional = $profesional ? $profesional->idprofesionalcaso : 0;
-
-        // Capturar lo que se escribió en el buscador
-        $search = $request->input('buscar');
-
-        $query = DB::table('procesoaconmpaniamento')
-            ->join('area', 'procesoaconmpaniamento.idarea', '=', 'area.idarea')
-            ->leftJoin('apoyoinstitucional', 'procesoaconmpaniamento.idapoyoinstitucional', '=', 'apoyoinstitucional.idapoyoinstitucional')
-            ->select('procesoaconmpaniamento.*', 'area.nombre as area_nombre', 'apoyoinstitucional.tipo as apoyo_nombre')
-            ->where('procesoaconmpaniamento.idprofesionalcaso', $idProfesional);
-
-        // Si hay texto en el buscador, aplicar el filtro de base de datos
-        if ($search) {
-            $query->where('procesoaconmpaniamento.nombre_aprendiz', 'LIKE', '%' . $search . '%');
-        }
-
-        $valoraciones = $query->get();
-
-        return view('AreaApoyo.historial', compact('valoraciones'));
-    }
-
     public function edit($id)
     {
-        // Buscar el registro de acompañamiento por su llave primaria
-        $valoracion = DB::table('procesoaconmpaniamento')->where('idProcesoaconmpaniamento', $id)->first();
+        $valoracion = DB::table('procesoaconmpaniamento')
+            ->where('idProcesoaconmpaniamento', $id)
+            ->first();
 
         if (!$valoracion) {
-            return redirect()->route('valoracion.historial.index')->with('error', 'Registro no encontrado.');
+            return redirect()->route('area_apoyo.inicio')->with('error', 'Registro no encontrado.');
         }
 
-        $fichas = DB::table('programa_ficha')
-                    ->select('ficha')
-                    ->distinct()
-                    ->orderBy('ficha', 'asc')
-                    ->get();
+        $aprendicesInstructor = DB::table('programa_ficha')
+            ->join('aprendiz', 'programa_ficha.idAprendiz', '=', 'aprendiz.idAprendiz')
+            ->select(
+                DB::raw("CONCAT(aprendiz.nombre, ' ', aprendiz.apellido) as nombre"),
+                'programa_ficha.ficha'
+            )
+            ->distinct()
+            ->orderBy('nombre', 'asc')
+            ->get();
+
+        $fichas = $aprendicesInstructor->pluck('ficha')->unique()->sort()->values();
 
         $areas = DB::table('area')
-                    ->select('idarea', 'nombre')
-                    ->get();
+            ->select('idarea', 'nombre')
+            ->get();
 
         $apoyos = DB::table('apoyoinstitucional')->get();
 
-        return view('AreaApoyo.editar', compact('valoracion', 'fichas', 'areas', 'apoyos'));
+        return view('AreaApoyo.editar', compact('valoracion', 'fichas', 'aprendicesInstructor', 'areas', 'apoyos'));
     }
 
     public function update(Request $request, $id)
     {
         $request->validate([
-            'nombre_aprendiz'      => 'required|string',
-            'ficha'                => 'required',
-            'nombre_area'          => 'required',
-            'idapoyoinstitucional' => 'required',
-            'fecha_inicio'         => 'required|date',
-            'archivo_seguimiento'  => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
+            'ficha'               => 'required',
+            'nombre_aprendiz'     => 'required|string',
+            'fecha_inicio'        => 'required|date',
+            'archivo_seguimiento' => 'nullable|file|mimes:pdf,doc,docx,jpg,jpeg,png|max:10240',
         ]);
 
-        $valoracion = DB::table('procesoaconmpaniamento')->where('idProcesoaconmpaniamento', $id)->first();
+        $valoracion = DB::table('procesoaconmpaniamento')
+            ->where('idProcesoaconmpaniamento', $id)
+            ->first();
 
         if (!$valoracion) {
-            return redirect()->route('valoracion.historial.index')->with('error', 'Registro no encontrado.');
+            return redirect()->route('area_apoyo.inicio')->with('error', 'Registro no encontrado.');
         }
 
+        $profesional = $this->obtenerProfesionalSesion();
         $rutaArchivo = $valoracion->archivo;
 
-        // Si se sube un nuevo archivo, actualizar la ruta
         if ($request->hasFile('archivo_seguimiento')) {
             $rutaArchivo = $request->file('archivo_seguimiento')->store('seguimientos', 'public');
         }
@@ -182,13 +266,13 @@ class ValoracionController extends Controller
             ->update([
                 'nombre_aprendiz'      => $request->nombre_aprendiz,
                 'ficha'                => $request->ficha,
-                'idarea'               => $request->nombre_area,
-                'idapoyoinstitucional' => $request->idapoyoinstitucional,
+                'idarea'               => $request->nombre_area ?? $profesional->area_idarea,
+                'idapoyoinstitucional' => $request->idapoyoinstitucional ?? $valoracion->idapoyoinstitucional,
                 'fecha_inicio'         => $request->fecha_inicio,
                 'fecha_fin'            => $request->fecha_inicio,
                 'archivo'              => $rutaArchivo,
             ]);
 
-        return redirect()->route('valoracion.historial.index')->with('success', 'Valoración actualizada exitosamente.');
+        return redirect()->route('area_apoyo.inicio')->with('success', 'Valoración actualizada exitosamente.');
     }
 }
